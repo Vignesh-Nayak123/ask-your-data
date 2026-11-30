@@ -1,0 +1,43 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-oracle_admin_pw}
+    ports:
+      # Host port 1522, so it does not clash with a locally installed Oracle on 1521.
+      - "${ORACLE_HOST_PORT:-1522}:1521"
+    volumes:
+      # *.sql files here run once, in name order, on the first start (empty data volume).
+      - ./db/init:/container-entrypoint-initdb.d:ro
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  app:
+    build: .
+    depends_on:
+      oracle:
+        condition: service_healthy
+    # The healthcheck can turn green while the init scripts are still running on the
+    # very first start. If the app cannot log in yet it exits, and Docker starts it again.
+    restart: on-failure
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      # english2sql (default) | gateway | stub
+      ASKDATA_GENERATOR: ${ASKDATA_GENERATOR:-english2sql}
+      # Model servers run on the host, outside compose.
+      ENGLISH2SQL_URL: ${ENGLISH2SQL_URL:-http://host.docker.internal:8000}
+      GATEWAY_URL: ${GATEWAY_URL:-http://host.docker.internal:8000}
+      GATEWAY_MODEL: ${GATEWAY_MODEL:-llama3.2:3b}
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  oracle-data:
