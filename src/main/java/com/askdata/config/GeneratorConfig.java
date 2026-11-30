@@ -38,8 +38,12 @@ public class GeneratorConfig {
         };
     }
 
-    private static RestClient restClient(RestClient.Builder builder, String baseUrl, int readTimeoutSeconds) {
+    static RestClient restClient(RestClient.Builder builder, String baseUrl, int readTimeoutSeconds) {
         HttpClient http = HttpClient.newBuilder()
+                // Java's client defaults to HTTP/2 and sends "Upgrade: h2c" on plain http.
+                // Uvicorn (the English2SQL and gateway servers) rejects that upgrade and
+                // drops the request body, so FastAPI answers 422. Plain HTTP/1.1 avoids it.
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);

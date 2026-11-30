@@ -210,7 +210,7 @@ after 10 s.
 ./mvnw test          # Windows: mvnw.cmd test
 ```
 
-There are 56 unit tests, and none of them needs a database or a model:
+There are 57 unit tests, and none of them needs a database or a model:
 
 - `SqlValidatorTest`: 13 queries that must pass and 15 rejection cases
 - `OracleDialectAdapterTest`: each rewrite, plus "literals are never touched"
@@ -218,6 +218,8 @@ There are 56 unit tests, and none of them needs a database or a model:
   mocked repositories, with the audit status for each outcome
 - `HttpGeneratorsTest`: the exact JSON sent to and read from the English2SQL and gateway APIs
   (`MockRestServiceServer`)
+- `GeneratorHttpClientTest`: the real HTTP client against a real local server, checking it sends
+  plain HTTP/1.1 with the JSON body (uvicorn drops the body of HTTP/2 upgrade requests)
 - `SchemaProviderTest`: the DDL rendering and type mapping
 - `AskControllerTest`: HTTP status codes and error JSON (`@WebMvcTest`)
 
@@ -236,10 +238,11 @@ history, stats, and the read-only user being unable to `DELETE`.
 
 ## Honest limitations
 
-- **Real model tested only at the API contract level here.** The English2SQL request and response
-  are tested against the documented contract (`HttpGeneratorsTest`), and the "model down" path was
-  checked against the running stack (503). The end-to-end smoke test uses the stub. Running the real
-  model needs its weights and a GPU.
+- **The real model was checked by hand, not in CI.** I ran three questions end to end through the
+  fine-tuned English2SQL model (RTX 3050 6 GB laptop GPU), and all three returned correct rows on
+  Oracle, taking 8–28 s each. The automated smoke test uses the stub, because CI has no GPU or model
+  weights. The model's SQL can be looser than you might want: for example, it returned customer IDs
+  rather than names for "How many orders has each customer placed?".
 - **No accuracy numbers on Oracle.** The model's accuracy was measured on Spider/SQLite. How often its
   SQL is right for *this* schema on Oracle has not been measured.
 - **The validator is a token scanner, not a SQL parser.** It is strict, and it can reject valid
