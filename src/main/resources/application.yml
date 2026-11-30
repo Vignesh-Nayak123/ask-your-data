@@ -1,0 +1,54 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ask-your-data
+
+askdata:
+  # Which SqlGenerator to use: english2sql | gateway | stub
+  generator: ${ASKDATA_GENERATOR:english2sql}
+  # Tables the generated SQL may read, and the only ones shown to the model.
+  allowed-tables: customers, products, orders, order_items
+  max-rows: 100
+  query-timeout-seconds: 10
+  history-limit: 20
+
+  # Generated SQL runs as this read-only user.
+  query-datasource:
+    jdbc-url: ${DB_URL:jdbc:oracle:thin:@//localhost:1522/FREEPDB1}
+    username: ${DB_RO_USER:askdata_ro}
+    password: ${DB_RO_PASSWORD:askdata_ro_pw}
+    # Unqualified names like "customers" resolve to the ASKDATA schema.
+    connection-init-sql: ALTER SESSION SET CURRENT_SCHEMA = ASKDATA
+    maximum-pool-size: 5
+
+  # Schema owner: reads the data dictionary, calls QUERY_AUDIT_PKG.
+  owner-datasource:
+    jdbc-url: ${DB_URL:jdbc:oracle:thin:@//localhost:1522/FREEPDB1}
+    username: ${DB_OWNER_USER:askdata}
+    password: ${DB_OWNER_PASSWORD:askdata_pw}
+    maximum-pool-size: 3
+
+  english2sql:
+    base-url: ${ENGLISH2SQL_URL:http://localhost:8000}
+    timeout-seconds: 120
+
+  gateway:
+    base-url: ${GATEWAY_URL:http://localhost:8000}
+    model: ${GATEWAY_MODEL:llama3.2:3b}
+    api-key: ${GATEWAY_API_KEY:}
+    timeout-seconds: 120
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
